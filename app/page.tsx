@@ -1,65 +1,167 @@
-import Image from "next/image";
+"use client";
+import React, { useEffect, useRef } from "react";
+import { useState } from "react";
+import { Todo } from "./module";
+import { AiFillDelete, AiFillEdit } from "react-icons/ai";
+import { MdDone } from "react-icons/md";
+interface props {
+  todo: string;
+  setTodo: React.Dispatch<React.SetStateAction<string>>;
+  handleAdd: (e: React.FormEvent) => void;
+}
 
-export default function Home() {
+export default function App(): React.ReactElement {
+  const [todo, setTodo] = useState<string>("");
+  const [todos, setTodos] = useState<Todo[]>(() => {
+    const data = localStorage.getItem("todos");
+    return data ? JSON.parse(data) : [];
+  });
+
+  useEffect(() => {
+    localStorage.setItem("todos", JSON.stringify(todos));
+  }, [todos]);
+
+  function handleAdd(e: React.FormEvent) {
+    e.preventDefault();
+    if (todo.trim() === "") {
+      alert("Type in a task");
+      return;
+    }
+    if (todo) {
+      setTodos([...todos, { id: Date.now(), task: todo.trim(), done: false }]);
+      setTodo("");
+    }
+  }
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+    <div className="bg-blue-500 h-[100vh] items-center flex flex-col">
+      <h2 className="font-bold md:text-4xl text-3xl text-white text-center my-4 z-10 ">
+        Taskself
+      </h2>
+      <InputField todo={todo} setTodo={setTodo} handleAdd={handleAdd} />
+      <TodoList todos={todos} setTodos={setTodos} />
+    </div>
+  );
+}
+function InputField({ todo, setTodo, handleAdd }: props) {
+  const inputRef = useRef<HTMLFormElement>(null);
+  return (
+    <form
+      ref={inputRef}
+      onSubmit={(e) => {
+        handleAdd(e);
+        inputRef.current?.blur();
+      }}
+      className="flex w-[90%] relative items-center"
+    >
+      <input
+        className="bg-white w-[100%] rounded-[50px] px-[30px] py-[20px] text-[25px] border-none transition-[0.2s] outline-none inset-shadow-[0_0_5px]  focus:shadow-[0_0_10px_1000px_rgba(0,0,0,0.5)]  "
+        type="text "
+        value={todo}
+        onChange={(e) => setTodo(e.target.value)}
+        placeholder="Input a task"
+      />
+      <button
+        className="absolute w-[50px] h-[50px] m-[12px] rounded-[50px] right-0 border-none text-[15px] bg-blue-700 text-white transition-[0.2s] shadow-[0_0_10px_black] font-semibold hover:bg-blue-500 active:scale-[0.8] active:shadow-[0_0_5px_black]"
+        type="submit"
+        onClick={handleAdd}
+      >
+        Go
+      </button>
+    </form>
+  );
+}
+interface Props {
+  todos: Todo[];
+  setTodos: React.Dispatch<React.SetStateAction<Todo[]>>;
+}
+function TodoList({ todos, setTodos }: Props): React.JSX.Element {
+  return (
+    <div className=" md:flex w-[90%] flex-wrap justify-between mt-2 items-start  ">
+      {todos.map((todoI) => {
+        return (
+          <TodoCom
+            key={todoI.id}
+            todos={todos}
+            setTodos={setTodos}
+            todoI={todoI}
+          />
+        );
+      })}
+    </div>
+  );
+}
+interface todoProps {
+  todos: Todo[];
+  setTodos: React.Dispatch<React.SetStateAction<Todo[]>>;
+  todoI: Todo;
+}
+function TodoCom({ todos, setTodos, todoI }: todoProps): React.JSX.Element {
+  const [edit, setEdit] = useState<boolean>(false);
+  const [editTodo, setEditTodo] = useState<string>(todoI.task);
+  function handleDelete(id: number) {
+    setTodos(todos.filter((todoIT) => todoIT.id !== id));
+  }
+  function handleDone(id: number) {
+    setTodos(
+      todos.map((todoIT) =>
+        todoIT.id === id ? { ...todoIT, done: !todoIT.done } : todoIT,
+      ),
+    );
+  }
+  const editRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    editRef.current?.focus();
+  }, [edit]);
+
+  return (
+    <div className="flex bg-neutral-300 rounded-[5px] md:w-[30%] p-[20] mt-[15px] hover:scale-[1.02] hover:shadow-[0_0_5px] transition-[0.2s] ">
+      <form
+        className="flex items-center justify-around w-[100%]"
+        action=""
+        onSubmit={(e) => {
+          e.preventDefault();
+          setTodos(
+            todos.map((todoIT) =>
+              todoIT.id === todoI.id ? { ...todoIT, task: editTodo } : todoIT,
+            ),
+          );
+          setEdit(false);
+        }}
+      >
+        {edit && !todoI.done ? (
+          <input
+            ref={editRef}
+            type="text"
+            value={editTodo}
+            className="bg-white w-[70%] flex-1 p-1 border-none text-[20px] outline-none"
+            onChange={(e) => {
+              setEditTodo(e.target.value);
+            }}
+          />
+        ) : (
+          <span
+            className={
+              !todoI.done
+                ? "flex-1 p-1 border-none text-[20px]"
+                : "flex-1 p-1 border-none text-[20px] line-through"
+            }
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            {todoI.task}
+          </span>
+        )}
+
+        <div className="flex gap-3">
+          <span className="text-2xl cursor-pointer">
+            <AiFillEdit onClick={() => setEdit(!edit)} />
+          </span>
+          <span className="text-2xl cursor-pointer">
+            <AiFillDelete onClick={() => handleDelete(todoI.id)} />
+          </span>
+          <span className="text-2xl cursor-pointer">
+            <MdDone onClick={() => handleDone(todoI.id)} />
+          </span>
         </div>
-      </main>
+      </form>
     </div>
   );
 }
