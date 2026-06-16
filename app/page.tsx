@@ -52,7 +52,9 @@ function InputField({
 
   function handleAdd(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
-    setTodo(e.target.value);
+    if (!todo.trim()) {
+      return alert("please input a task");
+    }
     dispatch({ type: "add", payload: todo });
   }
   return (
