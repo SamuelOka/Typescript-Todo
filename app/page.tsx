@@ -1,9 +1,20 @@
 "use client";
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useReducer, useRef } from "react";
 import { useState } from "react";
-import { Todo } from "./module";
+import { Todo, TodoReducer, Action } from "./module";
 import { AiFillDelete, AiFillEdit } from "react-icons/ai";
 import { MdDone } from "react-icons/md";
+import { LiaHackerNewsSquare } from "react-icons/lia";
+
+function loadData() {
+  if (typeof window === undefined) return [];
+  try {
+    const data = localStorage.getItem("todos");
+    return data ? JSON.parse(data) : [];
+  } catch {
+    return [];
+  }
+}
 interface props {
   todo: string;
   setTodo: React.Dispatch<React.SetStateAction<string>>;
@@ -12,45 +23,42 @@ interface props {
 
 export default function App(): React.ReactElement {
   const [todo, setTodo] = useState<string>("");
-  const [todos, setTodos] = useState<Todo[]>(() => {
-    const data = localStorage.getItem("todos");
-    return data ? JSON.parse(data) : [];
-  });
 
+  const [state, dispatch] = useReducer(TodoReducer, undefined, loadData);
   useEffect(() => {
-    localStorage.setItem("todos", JSON.stringify(todos));
-  }, [todos]);
+    localStorage.setItem("todos", JSON.stringify(state));
+  }, [state]);
 
-  function handleAdd(e: React.FormEvent) {
-    e.preventDefault();
-    if (todo.trim() === "") {
-      alert("Type in a task");
-      return;
-    }
-    if (todo) {
-      setTodos([...todos, { id: Date.now(), task: todo.trim(), done: false }]);
-      setTodo("");
-    }
-  }
   return (
     <div className="bg-blue-500 h-[100vh] items-center flex flex-col">
       <h2 className="font-bold md:text-4xl text-3xl text-white text-center my-4 z-10 ">
         Taskself
       </h2>
-      <InputField todo={todo} setTodo={setTodo} handleAdd={handleAdd} />
-      <TodoList todos={todos} setTodos={setTodos} />
+      <InputField dispatch={dispatch} todo={todo} setTodo={setTodo} />
+      <TodoList state={state} dispatch={dispatch} />
     </div>
   );
 }
-function InputField({ todo, setTodo, handleAdd }: props) {
+function InputField({
+  dispatch,
+  todo,
+  setTodo,
+}: {
+  dispatch: React.ActionDispatch<[action: Action]>;
+  todo: string;
+  setTodo: React.Dispatch<React.SetStateAction<string>>;
+}) {
   const inputRef = useRef<HTMLFormElement>(null);
+
+  function handleAdd(e: React.SubmitEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setTodo(e.target.value);
+    dispatch({ type: "add", payload: todo });
+  }
   return (
     <form
       ref={inputRef}
-      onSubmit={(e) => {
-        handleAdd(e);
-        inputRef.current?.blur();
-      }}
+      onSubmit={handleAdd}
       className="flex w-[90%] relative items-center"
     >
       <input
@@ -63,7 +71,7 @@ function InputField({ todo, setTodo, handleAdd }: props) {
       <button
         className="absolute w-[50px] h-[50px] m-[12px] rounded-[50px] right-0 border-none text-[15px] bg-blue-700 text-white transition-[0.2s] shadow-[0_0_10px_black] font-semibold hover:bg-blue-500 active:scale-[0.8] active:shadow-[0_0_5px_black]"
         type="submit"
-        onClick={handleAdd}
+        onClick={() => handleAdd}
       >
         Go
       </button>
@@ -74,59 +82,59 @@ interface Props {
   todos: Todo[];
   setTodos: React.Dispatch<React.SetStateAction<Todo[]>>;
 }
-function TodoList({ todos, setTodos }: Props): React.JSX.Element {
+function TodoList({
+  state,
+  dispatch,
+}: {
+  state: Todo[];
+  dispatch: React.ActionDispatch<[action: Action]>;
+}): React.JSX.Element {
   return (
     <div className=" md:flex w-[90%] flex-wrap justify-between mt-2 items-start  ">
-      {todos.map((todoI) => {
+      {state.map((todoI) => {
         return (
           <TodoCom
             key={todoI.id}
-            todos={todos}
-            setTodos={setTodos}
+            dispatch={dispatch}
             todoI={todoI}
+            state={state}
           />
         );
       })}
     </div>
   );
 }
-interface todoProps {
-  todos: Todo[];
-  setTodos: React.Dispatch<React.SetStateAction<Todo[]>>;
+
+function TodoCom({
+  dispatch,
+  todoI,
+}: {
+  dispatch: React.ActionDispatch<[action: Action]>;
   todoI: Todo;
-}
-function TodoCom({ todos, setTodos, todoI }: todoProps): React.JSX.Element {
+  state: Todo[];
+}): React.JSX.Element {
+  const editRef = useRef<HTMLInputElement>(null);
   const [edit, setEdit] = useState<boolean>(false);
   const [editTodo, setEditTodo] = useState<string>(todoI.task);
-  function handleDelete(id: number) {
-    setTodos(todos.filter((todoIT) => todoIT.id !== id));
-  }
-  function handleDone(id: number) {
-    setTodos(
-      todos.map((todoIT) =>
-        todoIT.id === id ? { ...todoIT, done: !todoIT.done } : todoIT,
-      ),
-    );
-  }
-  const editRef = useRef<HTMLInputElement>(null);
+
   useEffect(() => {
     editRef.current?.focus();
   }, [edit]);
-
+  function handleEdit(e: React.SubmitEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!editTodo.trim()) return [];
+    dispatch({
+      type: "edit",
+      payload: { id: todoI.id, task: editTodo.trim() },
+    });
+    setEdit(false);
+  }
   return (
     <div className="flex bg-neutral-300 rounded-[5px] md:w-[30%] p-[20] mt-[15px] hover:scale-[1.02] hover:shadow-[0_0_5px] transition-[0.2s] ">
       <form
         className="flex items-center justify-around w-[100%]"
         action=""
-        onSubmit={(e) => {
-          e.preventDefault();
-          setTodos(
-            todos.map((todoIT) =>
-              todoIT.id === todoI.id ? { ...todoIT, task: editTodo } : todoIT,
-            ),
-          );
-          setEdit(false);
-        }}
+        onSubmit={handleEdit}
       >
         {edit && !todoI.done ? (
           <input
@@ -152,13 +160,25 @@ function TodoCom({ todos, setTodos, todoI }: todoProps): React.JSX.Element {
 
         <div className="flex gap-3">
           <span className="text-2xl cursor-pointer">
-            <AiFillEdit onClick={() => setEdit(!edit)} />
+            <AiFillEdit
+              onClick={() => {
+                if (todoI.done) return [];
+                setEdit(!edit);
+                handleEdit;
+              }}
+            />
           </span>
           <span className="text-2xl cursor-pointer">
-            <AiFillDelete onClick={() => handleDelete(todoI.id)} />
+            <AiFillDelete
+              onClick={() => dispatch({ type: "remove", payload: todoI.id })}
+            />
           </span>
           <span className="text-2xl cursor-pointer">
-            <MdDone onClick={() => handleDone(todoI.id)} />
+            <MdDone
+              onClick={() => {
+                dispatch({ type: "done", payload: todoI.id });
+              }}
+            />
           </span>
         </div>
       </form>
